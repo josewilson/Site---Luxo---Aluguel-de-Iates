@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Luxo - Admin</title>
+    <link rel="shortcut icon" href="images/barco2.png" type="image/x-icon" />
+    <link rel="stylesheet" href="css/default.css" />
+    <style>
+      .admin-intro {
+        margin: 1.5rem 0;
+        line-height: 1.6;
+      }
+      .feedback {
+        margin-top: 1rem;
+        font-weight: bold;
+        color: #c0392b;
+      }
+      .feedback.sucesso {
+        color: #0f5132;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="page">
+    <header>
+      <div id="title">
+        <img src="images/barco1.png" alt="icone de barco" />
+        <div class="headtitle">
+          <h1>Luxo</h1>
+          <h2>Aluguel de iates</h2>
+        </div>
+      </div>
+
+      <nav>
+        <ul class="navmenu">
+          <li><a href="index.html">Pagina inicial</a></li>
+          <li><a href="aluguel.html">Aluguel de iates</a></li>
+          <li><a href="destinos.html">Destinos</a></li>
+          <li><a href="tripulacao.html">Tripulacao</a></li>
+          <li><a href="contato.html">Contato</a></li>
+          <li><a href="admin.html" class="accent">Admin</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main>
+      <div class="pagtitle">
+        <div class="bgtitle"></div>
+        <h2>Area administrativa</h2>
+      </div>
+
+      <section class="admin-intro">
+        <p>
+          Esta cabine de comando virtual é destinada somente à tripulação
+          autorizada da Luxo. Aqui você acompanha todas as mensagens que os
+          clientes enviam após admirarem nossos iates.
+        </p>
+        <p>
+          Informe o seu e-mail e senha para continuar navegando com segurança e
+          responder aos contatos recebidos.
+        </p>
+      </section>
+
+      <form id="login-form">
+        <div class="entry">
+          <label for="login-email">E-mail</label>
+          <input type="email" id="login-email" required />
+        </div>
+
+        <div class="entry">
+          <label for="login-senha">Senha</label>
+          <input type="password" id="login-senha" required />
+        </div>
+
+        <div class="buttons">
+          <button class="button" type="submit">Entrar</button>
+        </div>
+
+        <p id="login-feedback" class="feedback" aria-live="polite"></p>
+      </form>
+    </main>
+    </div>
+
+    <footer>
+      <p>© 2023 por Luxo aluguel de iates</p>
+    </footer>
+    <script src="js/jquery-3.6.4.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+      (function () {
+        const AUTH_KEY = 'usuarioAutenticado';
+
+        $(function () {
+          const $form = $('#login-form');
+          const $feedback = $('#login-feedback');
+
+          function exibirMensagem(texto, tipo) {
+            $feedback.removeClass('sucesso');
+            if (tipo === 'sucesso') {
+              $feedback.addClass('sucesso');
+            }
+            $feedback.text(texto);
+          }
+
+          $form.on('submit', function (event) {
+            event.preventDefault();
+
+            var objLoginSenha = {
+              email: $('#login-email').val().trim(),
+              senha: $('#login-senha').val().trim(),
+            };
+
+            if (!objLoginSenha.email || !objLoginSenha.senha) {
+              exibirMensagem('Informe e-mail e senha.', '');
+              return;
+            }
+
+            try {
+              var valido = validarUsuario(objLoginSenha);
+              if (valido) {
+                localStorage.setItem(AUTH_KEY, 'true');
+                exibirMensagem('Login realizado com sucesso.', 'sucesso');
+                window.location.href = 'mensagens.html';
+              } else {
+                exibirMensagem('E-mail e Senha inválidos.', '');
+              }
+            } catch (error) {
+              exibirMensagem('Não foi possível validar o usuário agora.', '');
+            }
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

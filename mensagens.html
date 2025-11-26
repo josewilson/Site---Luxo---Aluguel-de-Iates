@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Luxo - Mensagens</title>
+    <link rel="shortcut icon" href="images/barco2.png" type="image/x-icon" />
+    <link rel="stylesheet" href="css/default.css" />
+    <style>
+      .admin-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 1rem 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 1.5rem;
+      }
+      th,
+      td {
+        border: 1px solid #ccc;
+        padding: 0.75rem;
+        text-align: left;
+        vertical-align: top;
+      }
+      tbody tr.nao-visualizada td {
+        font-weight: bold;
+        background-color: #fff7d6;
+      }
+      tbody tr.visualizada td {
+        font-weight: normal;
+        background-color: #fff;
+      }
+      td.acoes {
+        width: 240px;
+      }
+      td.acoes button {
+        width: 100%;
+        margin-bottom: 0.5rem;
+      }
+      td.acoes button:last-child {
+        margin-bottom: 0;
+      }
+      .feedback {
+        margin-top: 1rem;
+        font-weight: bold;
+      }
+      .feedback.erro {
+        color: #c0392b;
+      }
+      .feedback.sucesso {
+        color: #0f5132;
+      }
+      #estado-vazio {
+        margin-top: 1rem;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="page">
+    <header>
+      <div id="title">
+        <img src="images/barco1.png" alt="icone de barco" />
+        <div class="headtitle">
+          <h1>Luxo</h1>
+          <h2>Aluguel de iates</h2>
+        </div>
+      </div>
+
+      <nav>
+        <ul class="navmenu">
+          <li><a href="index.html">Pagina inicial</a></li>
+          <li><a href="aluguel.html">Aluguel de iates</a></li>
+          <li><a href="destinos.html">Destinos</a></li>
+          <li><a href="tripulacao.html">Tripulacao</a></li>
+          <li><a href="contato.html">Contato</a></li>
+          <li><a href="admin.html">Admin</a></li>
+          <li><a href="mensagens.html" class="accent">Mensagens</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main>
+      <div class="pagtitle">
+        <div class="bgtitle"></div>
+        <h2>Mensagens recebidas</h2>
+      </div>
+
+      <div class="admin-actions">
+        <button class="button" id="atualizar-mensagens">Atualizar lista</button>
+        <button class="button" id="logout">Encerrar sessão</button>
+      </div>
+
+      <p id="status-info" class="feedback" aria-live="polite"></p>
+
+      <table id="tabela-mensagens">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nome</th>
+            <th>E-mail</th>
+            <th>Mensagem</th>
+            <th class="acoes">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="lista-mensagens"></tbody>
+      </table>
+
+      <p id="estado-vazio"></p>
+    </main>
+    </div>
+
+    <footer>
+      <p>�� 2023 por Luxo aluguel de iates</p>
+    </footer>
+    <script src="js/jquery-3.6.4.min.js"></script>
+    <script src="js/api.js"></script>
+    <script>
+      (function () {
+        const STORAGE_KEY = 'mensagensCache';
+        const STATUS_KEY = 'mensagensStatus';
+        const AUTH_KEY = 'usuarioAutenticado';
+
+        $(function () {
+          if (localStorage.getItem(AUTH_KEY) !== 'true') {
+            window.location.href = 'admin.html';
+            return;
+          }
+
+          const $tbody = $('#lista-mensagens');
+          const $estadoVazio = $('#estado-vazio');
+          const $statusInfo = $('#status-info');
+          let mensagens = carregarMensagensLocal();
+          let status = carregarStatusLocal();
+
+          renderizarTabela();
+          sincronizarMensagens();
+
+          $('#atualizar-mensagens').on('click', function () {
+            sincronizarMensagens(true);
+          });
+
+          $('#logout').on('click', function () {
+            localStorage.removeItem(AUTH_KEY);
+            window.location.href = 'admin.html';
+          });
+
+          $('#tabela-mensagens').on('click', '.btn-visualizar', function () {
+            const id = Number($(this).closest('tr').data('id'));
+            visualizarMensagem(id);
+          });
+
+          $('#tabela-mensagens').on('click', '.btn-excluir', function () {
+            const id = Number($(this).closest('tr').data('id'));
+            excluirMensagem(id);
+          });
+
+          function sincronizarMensagens(manual) {
+            try {
+              const recebidas = obterMensagens() || [];
+              mensagens = recebidas;
+              salvarMensagensLocal(recebidas);
+              status = atualizarStatus(recebidas, status);
+              salvarStatus(status);
+              renderizarTabela();
+              if (manual) {
+                mostrarStatus('Lista atualizada com sucesso.', 'sucesso');
+              }
+            } catch (error) {
+              mostrarStatus(
+                'Não foi possível atualizar as mensagens agora.',
+                'erro'
+              );
+            }
+          }
+
+          function mostrarStatus(texto, tipo) {
+            $statusInfo.removeClass('erro sucesso');
+            if (tipo) {
+              $statusInfo.addClass(tipo);
+            }
+            $statusInfo.text(texto);
+          }
+
+          function renderizarTabela() {
+            $tbody.empty();
+            const mensagensVisiveis = mensagens.filter(function (mensagem) {
+              const controle = status[mensagem.id];
+              return !(controle && controle.excluida);
+            });
+
+            if (!mensagensVisiveis.length) {
+              $estadoVazio.text('Nenhuma mensagem para exibir no momento.');
+            } else {
+              $estadoVazio.text('');
+            }
+
+            mensagensVisiveis.forEach(function (mensagem) {
+              const controle = status[mensagem.id] || {};
+              const visualizada = Boolean(controle.visualizada);
+              const $linha = $('<tr>')
+                .attr('data-id', mensagem.id)
+                .toggleClass('nao-visualizada', !visualizada)
+                .toggleClass('visualizada', visualizada);
+
+              $('<td>').text(mensagem.id).appendTo($linha);
+              $('<td>').text(mensagem.nome || 'Sem nome').appendTo($linha);
+              $('<td>').text(mensagem.email || 'Sem e-mail').appendTo($linha);
+              $('<td>')
+                .text(mensagem.mensagem || 'Mensagem não informada')
+                .appendTo($linha);
+
+              const $acoes = $('<td>').addClass('acoes');
+              $('<button>')
+                .addClass('button btn-visualizar')
+                .attr('type', 'button')
+                .text('Visualizar mensagem')
+                .appendTo($acoes);
+
+              $('<button>')
+                .addClass('button btn-excluir')
+                .attr('type', 'button')
+                .text('Excluir mensagem')
+                .appendTo($acoes);
+
+              $acoes.appendTo($linha);
+              $linha.appendTo($tbody);
+            });
+          }
+
+          function visualizarMensagem(id) {
+            const mensagem = mensagens.find(function (item) {
+              return item.id === id;
+            });
+
+            if (!mensagem) {
+              window.alert('Não foi possível localizar esta mensagem.');
+              return;
+            }
+
+            const detalhes = [
+              'Mensagem recebida:',
+              'Nome: ' + (mensagem.nome || 'Sem nome'),
+              'E-mail: ' + (mensagem.email || 'Sem e-mail'),
+              'Conteúdo: ' + (mensagem.mensagem || 'Mensagem não informada'),
+            ].join('\n');
+
+            window.alert(detalhes);
+
+            if (!status[id]) {
+              status[id] = { visualizada: true, excluida: false };
+            } else {
+              status[id].visualizada = true;
+            }
+
+            salvarStatus(status);
+            renderizarTabela();
+          }
+
+          function excluirMensagem(id) {
+            if (!window.confirm('Deseja realmente excluir esta mensagem?')) {
+              return;
+            }
+
+            if (!status[id]) {
+              status[id] = { visualizada: true, excluida: true };
+            } else {
+              status[id].excluida = true;
+            }
+
+            mensagens = mensagens.filter(function (mensagem) {
+              return mensagem.id !== id;
+            });
+
+            salvarMensagensLocal(mensagens);
+            salvarStatus(status);
+            renderizarTabela();
+            window.alert('Mensagem excluída com sucesso.');
+          }
+
+          function carregarMensagensLocal() {
+            try {
+              return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            } catch (error) {
+              return [];
+            }
+          }
+
+          function salvarMensagensLocal(lista) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(lista));
+          }
+
+          function carregarStatusLocal() {
+            try {
+              return JSON.parse(localStorage.getItem(STATUS_KEY)) || {};
+            } catch (error) {
+              return {};
+            }
+          }
+
+          function salvarStatus(valor) {
+            localStorage.setItem(STATUS_KEY, JSON.stringify(valor));
+          }
+
+          function atualizarStatus(recebidas, statusAtual) {
+            const atualizado = {};
+            recebidas.forEach(function (mensagem) {
+              const controle = statusAtual[mensagem.id] || {};
+              atualizado[mensagem.id] = {
+                visualizada: Boolean(controle.visualizada),
+                excluida: Boolean(controle.excluida),
+              };
+            });
+            return atualizado;
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
